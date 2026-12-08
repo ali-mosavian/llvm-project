@@ -104,7 +104,10 @@ public:
   bool setCPU(StringRef Name) override { return true; }
 
   CallingConvCheckResult checkCallingConvention(CallingConv CC) const override {
-    return CC == CC_C || CC == CC_X86Pascal ? CCCR_OK : CCCR_Warning;
+    // regcall is how Open Watcom's `__watcall` reaches the IR (llrm-llc lowers it).
+    return CC == CC_C || CC == CC_X86Pascal || CC == CC_X86RegCall
+               ? CCCR_OK
+               : CCCR_Warning;
   }
 
   bool allowsLargerPreferedTypeAlignment() const override { return false; }
