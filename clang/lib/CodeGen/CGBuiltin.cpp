@@ -817,6 +817,25 @@ static Value *EmitSignBit(CodeGenFunction &CGF, Value *V) {
   return CGF.Builder.CreateICmpSLT(V, Zero);
 }
 
+/// The program's own declaration of the library function `__builtin_X` calls,
+/// where it states a register convention (a Watcom header's `__watcall`).
+static const FunctionDecl *declaredLibraryFunction(ASTContext &Context,
+                                                   unsigned BuiltinID) {
+  std::string Full = Context.BuiltinInfo.getName(BuiltinID);
+  StringRef Name = Full;
+  if (!Name.consume_front("__builtin_"))
+    return nullptr;
+  for (const NamedDecl *D :
+       Context.getTranslationUnitDecl()->lookup(&Context.Idents.get(Name)))
+    if (const auto *Declared = dyn_cast<FunctionDecl>(D)) {
+      clang::CallingConv CC =
+          Declared->getType()->castAs<clang::FunctionType>()->getCallConv();
+      if (CC == CC_X86RegCall || CC == CC_X86VectorCall)
+        return Declared;
+    }
+  return nullptr;
+}
+
 static RValue emitLibraryCall(CodeGenFunction &CGF, const FunctionDecl *FD,
                               const CallExpr *E, llvm::Constant *calleeValue) {
   CodeGenFunction::CGFPOptionsRAII FPOptsRAII(CGF, E);
@@ -6874,9 +6893,16 @@ RValue CodeGenFunction::EmitBuiltinExpr(const GlobalDecl GD, unsigned BuiltinID,
   // version of the function name.
   const auto &BI = getContext().BuiltinInfo;
   if (!shouldEmitBuiltinAsIR(BuiltinID, BI, *this) &&
-      BI.isLibFunction(BuiltinID))
+      BI.isLibFunction(BuiltinID)) {
+    if (const FunctionDecl *Declared =
+            declaredLibraryFunction(getContext(), BuiltinID))
+      return EmitCall(getContext().getPointerType(Declared->getType()),
+                      CGCallee::forDirect(CGM.getRawFunctionPointer(Declared),
+                                          GlobalDecl(Declared)),
+                      E, ReturnValueSlot());
     return emitLibraryCall(*this, FD, E,
                            CGM.getBuiltinLibFunction(FD, BuiltinID));
+  }
 
   // If this is a predefined lib function (e.g. malloc), emit the call
   // using exactly the normal call path.
