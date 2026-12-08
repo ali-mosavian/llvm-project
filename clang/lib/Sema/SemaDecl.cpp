@@ -3932,6 +3932,17 @@ bool Sema::MergeFunctionDecl(FunctionDecl *New, NamedDecl *&OldD, Scope *S,
                                 NewTypeInfo.getCC() == CC_X86VectorCall)) {
       // A library header's `__watcall` or llrm's default mark on a builtin
       // names the routine the library has: dropped, `tolower` was called by C's.
+      // The implicit declaration takes it, so the two agree and the builtin
+      // stays one.
+      if (Old->isImplicit()) {
+        Old->setType(QualType(
+            Context.adjustFunctionType(
+                OldType, OldTypeInfo.withCallingConv(NewTypeInfo.getCC())),
+            0));
+        OldQType = Context.getCanonicalType(Old->getType());
+        OldType = cast<FunctionType>(OldQType);
+        OldTypeInfo = OldType->getExtInfo();
+      }
     } else if (!NewCCExplicit) {
       // Inherit the CC from the previous declaration if it was specified
       // there but not here.
