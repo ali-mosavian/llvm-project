@@ -3928,7 +3928,11 @@ bool Sema::MergeFunctionDecl(FunctionDecl *New, NamedDecl *&OldD, Scope *S,
         First->getType().getCanonicalType()->castAs<FunctionType>();
     FunctionType::ExtInfo FI = FT->getExtInfo();
     bool NewCCExplicit = getCallingConvAttributedType(New->getType());
-    if (!NewCCExplicit) {
+    if (Old->getBuiltinID() && (NewTypeInfo.getCC() == CC_X86RegCall ||
+                                NewTypeInfo.getCC() == CC_X86VectorCall)) {
+      // A library header's `__watcall` or llrm's default mark on a builtin
+      // names the routine the library has: dropped, `tolower` was called by C's.
+    } else if (!NewCCExplicit) {
       // Inherit the CC from the previous declaration if it was specified
       // there but not here.
       NewTypeInfo = NewTypeInfo.withCallingConv(OldTypeInfo.getCC());
