@@ -4914,8 +4914,16 @@ static TypeSourceInfo *GetFullTypeForDeclarator(TypeProcessingState &state,
               nullptr, 0, ParsedAttr::Form::Keyword(false, false));
           T = Written->getModifiedType();
         }
-        if (T.hasAddressSpace())
+        if (T.hasAddressSpace()) {
+          if (T.getAddressSpace() == getLangASFromTargetAS(1)) {
+            IdentifierInfo *Name =
+                &S.PP.getIdentifierTable().get("__i8086_far_code__");
+            D.getAttributes().addNew(
+                Name, SourceRange(D.getBeginLoc()), AttributeScopeInfo(),
+                nullptr, 0, ParsedAttr::Form::Keyword(false, false));
+          }
           T = S.Context.removeAddrSpaceQualType(T);
+        }
       }
       IsQualifiedFunction =
           FTI.hasMethodTypeQualifiers() || FTI.hasRefQualifier();
@@ -6701,13 +6709,17 @@ static void HandleAddressSpaceTypeAttribute(QualType &Type,
                                             TypeProcessingState &State) {
   Sema &S = State.getSema();
 
-  // i8086: Borland's `void far f(void)` and `int (far *p)(void)` state a far
-  // function, which every function is in the medium model: an address space on
-  // a function type is dropped.
+  // i8086: `int (near *p)(void)` and `int (far *p)(void)` state the distance
+  // of the code pointed at, in every memory model.
   if (Type->isFunctionType() &&
       S.Context.getTargetInfo().getTriple().getEnvironment() ==
-          llvm::Triple::CODE16)
+          llvm::Triple::CODE16) {
+    if (Attr.getKind() == ParsedAttr::AT_I8086Near ||
+        Attr.getKind() == ParsedAttr::AT_I8086Far)
+      Type = S.Context.getI8086CodeType(
+          Type, Attr.getKind() == ParsedAttr::AT_I8086Near);
     return;
+  }
 
   // ISO/IEC TR 18037 S5.3 (amending C99 6.7.3): "A function type shall not be
   // qualified by an address-space qualifier."

@@ -45,6 +45,7 @@
 #include "llvm/IR/Function.h"
 #include "llvm/IR/GEPNoWrapFlags.h"
 #include "llvm/IR/GetElementPtrTypeIterator.h"
+#include "llvm/IR/InlineAsm.h"
 #include "llvm/IR/GlobalVariable.h"
 #include "llvm/IR/Intrinsics.h"
 #include "llvm/IR/IntrinsicsPowerPC.h"
@@ -2860,6 +2861,27 @@ Value *ScalarExprEmitter::VisitCastExpr(CastExpr *CE) {
       if (Result.HasSideEffects)
         Visit(E);
       return CGF.CGM.getNullPointer(cast<llvm::PointerType>(DestLTy), DestTy);
+    }
+    // i8086: a near code pointer made far takes CS, as Borland's does; the
+    // plain cast of an address that is not a symbol's would take DGROUP.
+    if (CGF.getTarget().getTriple().getEnvironment() == llvm::Triple::CODE16 &&
+        E->getType()->isFunctionPointerType()) {
+      llvm::Value *Src = Visit(E);
+      if (!isa<llvm::Constant>(Src) &&
+          Src->getType()->getPointerAddressSpace() == 0 &&
+          DestLTy->getPointerAddressSpace() == 1) {
+        llvm::InlineAsm *ReadCS = llvm::InlineAsm::get(
+            llvm::FunctionType::get(CGF.Int16Ty, false), "mov ax, cs",
+            "={ax}", /*hasSideEffects=*/true, /*isAlignStack=*/false,
+            llvm::InlineAsm::AD_Intel);
+        llvm::Value *Selector = Builder.CreateShl(
+            Builder.CreateZExt(Builder.CreateCall(ReadCS), CGF.Int32Ty), 16);
+        llvm::Value *Offset = Builder.CreateZExt(
+            Builder.CreatePtrToInt(Src, CGF.Int16Ty), CGF.Int32Ty);
+        return Builder.CreateIntToPtr(Builder.CreateOr(Selector, Offset),
+                                      DestLTy);
+      }
+      return CGF.performAddrSpaceCast(Src, DestLTy);
     }
     // Since target may map different address spaces in AST to the same address
     // space, an address space conversion may end up as a bitcast.

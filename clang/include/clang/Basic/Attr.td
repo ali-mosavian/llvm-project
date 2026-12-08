@@ -4616,6 +4616,14 @@ def I8086NearCode : InheritableAttr {
   let Documentation = [InternalOnly];
 }
 
+// i8086: set on a function declared `far`, which returns with `retf` also where the model's code is near.
+def I8086FarCode : InheritableAttr {
+  let Spellings = [CustomKeyword<"__i8086_far_code__">];
+  let Subjects = SubjectList<[Function]>;
+  let SimpleHandler = 1;
+  let Documentation = [InternalOnly];
+}
+
 def I8086Huge : TypeAttr {
   let Spellings = [CustomKeyword<"__huge__">];
   let Documentation = [InternalOnly];

@@ -2497,6 +2497,13 @@ Sema::BuildDeclRefExpr(ValueDecl *D, QualType Ty, ExprValueKind VK,
                        NestedNameSpecifierLoc NNS, NamedDecl *FoundD,
                        SourceLocation TemplateKWLoc,
                        const TemplateArgumentListInfo *TemplateArgs) {
+  // i8086: a `near` or `far` function's name has its distance, which the
+  // pointer it decays to keeps.
+  if (const auto *FD = dyn_cast<FunctionDecl>(D);
+      FD && Ty->isFunctionType() &&
+      (FD->hasAttr<I8086NearCodeAttr>() || FD->hasAttr<I8086FarCodeAttr>()))
+    Ty = Context.getI8086CodeType(Ty, FD->hasAttr<I8086NearCodeAttr>());
+
   bool RefersToCapturedVariable = isa<VarDecl, BindingDecl>(D) &&
                                   NeedToCaptureVariable(D, NameInfo.getLoc());
 

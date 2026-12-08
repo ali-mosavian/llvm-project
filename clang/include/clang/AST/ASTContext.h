@@ -3378,6 +3378,11 @@ public:
 
   unsigned getTargetAddressSpace(LangAS AS) const;
 
+  /// i8086: the function type \p Fn with the code distance `near` or `far`. It
+  /// carries an address space (0 near, 1 far) only where that is not the memory
+  /// model's own, so `far` in a far-code model is the plain type.
+  QualType getI8086CodeType(QualType Fn, bool Near) const;
+
   LangAS getLangASForBuiltinAddressSpace(unsigned AS) const;
 
   /// Get target-dependent integer value for null pointer which is used for

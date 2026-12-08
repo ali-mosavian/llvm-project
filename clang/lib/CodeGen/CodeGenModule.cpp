@@ -5784,6 +5784,8 @@ llvm::Constant *CodeGenModule::GetOrCreateLLVMFunction(
   unsigned CodeAS = getDataLayout().getProgramAddressSpace();
   if (D && D->hasAttr<I8086NearCodeAttr>())
     CodeAS = 0;
+  else if (D && D->hasAttr<I8086FarCodeAttr>())
+    CodeAS = 1;
   llvm::Function *F = llvm::Function::Create(
       FTy, llvm::Function::ExternalLinkage, CodeAS,
       Entry ? StringRef() : MangledName, &getModule());

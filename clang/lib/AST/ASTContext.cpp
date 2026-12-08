@@ -14005,6 +14005,13 @@ uint64_t ASTContext::getTargetNullPointerValue(QualType QT) const {
   return getTargetInfo().getNullPointerValue(AS);
 }
 
+QualType ASTContext::getI8086CodeType(QualType Fn, bool Near) const {
+  Fn = removeAddrSpaceQualType(Fn);
+  if (Near != getTargetInfo().hasFeature("i8086-far-code"))
+    return Fn;
+  return getAddrSpaceQualType(Fn, getLangASFromTargetAS(Near ? 0 : 1));
+}
+
 unsigned ASTContext::getTargetAddressSpace(LangAS AS) const {
   return getTargetInfo().getTargetAddressSpace(AS);
 }
