@@ -17826,6 +17826,24 @@ static bool maybeDiagnoseAssignmentToFunction(Sema &S, QualType DstType,
                                               SrcExpr->getBeginLoc());
 }
 
+/// Whether the two function types differ in a register convention: a call
+/// through the one passes its arguments where the other does not read them, so
+/// no warning is enough.
+static bool changesRegisterConvention(QualType Dst, QualType Src) {
+  auto ConventionOf = [](QualType T) -> std::optional<clang::CallingConv> {
+    if (const auto *P = T->getAs<PointerType>())
+      T = P->getPointeeType();
+    if (const auto *F = T->getAs<clang::FunctionType>())
+      return F->getCallConv();
+    return std::nullopt;
+  };
+  auto InRegisters = [](clang::CallingConv C) {
+    return C == CC_X86RegCall || C == CC_X86VectorCall;
+  };
+  auto D = ConventionOf(Dst), S = ConventionOf(Src);
+  return D && S && *D != *S && (InRegisters(*D) || InRegisters(*S));
+}
+
 bool Sema::DiagnoseAssignmentResult(AssignConvertType ConvTy,
                                     SourceLocation Loc,
                                     QualType DstType, QualType SrcType,
@@ -17880,7 +17898,8 @@ bool Sema::DiagnoseAssignmentResult(AssignConvertType ConvTy,
     MayHaveConvFixit = true;
     break;
   case AssignConvertType::IncompatibleFunctionPointer:
-    if (getLangOpts().CPlusPlus) {
+    if (getLangOpts().CPlusPlus ||
+        changesRegisterConvention(DstType, SrcType)) {
       DiagKind = diag::err_typecheck_convert_incompatible_function_pointer;
       isInvalid = true;
     } else {
