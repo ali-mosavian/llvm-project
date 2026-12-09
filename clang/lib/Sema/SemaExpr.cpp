@@ -6706,6 +6706,11 @@ static FunctionDecl *rewriteBuiltinFunctionDecl(Sema *Sema, ASTContext &Context,
 
   FunctionProtoType::ExtProtoInfo EPI;
   EPI.Variadic = FT->isVariadic();
+  // A register convention names the symbol (a Watcom header's `__watcall`
+  // library function): without it the call goes to another function.
+  if (FT->getCallConv() == CC_X86RegCall ||
+      FT->getCallConv() == CC_X86VectorCall)
+    EPI.ExtInfo = FT->getExtInfo();
   QualType OverloadTy = Context.getFunctionType(FT->getReturnType(),
                                                 OverloadParams, EPI);
   DeclContext *Parent = FDecl->getParent();
